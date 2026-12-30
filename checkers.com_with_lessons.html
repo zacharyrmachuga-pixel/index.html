@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>checkers.com</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#171923;color:#f4f4f5;font-family:Arial,sans-serif;text-align:center}
+.topbar{position:relative;max-width:760px;margin:0 auto}
+.lessons-nav{position:absolute;right:0;top:2px;background:#2563eb}
+.puzzle-nav{position:absolute;right:86px;top:2px;background:#0f766e}
+.tournament-nav{position:absolute;right:172px;top:2px;background:#a16207}
+#tournamentPage{display:none;max-width:760px;margin:0 auto;padding:8px 0;text-align:center}
+body.tournament-mode>:not(#tournamentPage):not(script){display:none!important}
+.tour-panel{max-width:620px;margin:12px auto;padding:14px;background:#222633;border-radius:10px;text-align:left}
+.tour-panel h3{margin:4px 0 10px}.tour-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center}
+.tour-list{padding:10px;background:#171b26;border-radius:7px;min-height:40px;white-space:pre-wrap;text-align:left}
+.tour-match{padding:10px;margin:8px 0;background:#303442;border-radius:7px}
+.tour-match button{font-size:12px}.tour-note{font-size:12px;color:#cbd5e1;line-height:1.5}
+#puzzlePage{display:none;max-width:760px;margin:0 auto;padding:8px 0}
+#lessonsPage{display:none;max-width:760px;margin:0 auto;padding:8px 0}
+body.lessons-mode>:not(#lessonsPage):not(script){display:none!important}
+.lesson-card{max-width:620px;margin:14px auto;padding:18px;background:#222633;border-radius:12px;text-align:left;line-height:1.6}
+.lesson-board{display:grid;grid-template-columns:repeat(8,1fr);width:min(75vw,360px);aspect-ratio:1;margin:14px auto;border:4px solid #111827}
+.lesson-square{display:flex;align-items:center;justify-content:center;aspect-ratio:1}
+.lesson-square.light{background:#e8d9b5}.lesson-square.dark{background:#806044}
+.lesson-piece{width:70%;height:70%;border-radius:50%;border:3px solid #111827;box-shadow:inset 0 3px 5px #ffffff55}
+.lesson-piece.red{background:#e44747}.lesson-piece.black{background:#24252b}
+.lesson-quiz{padding:12px;background:#303442;border-radius:8px;margin-top:12px}
+.lesson-feedback{min-height:24px;font-weight:bold;margin-top:8px}
+.lesson-nav{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:14px}
+body.puzzles-mode{padding-top:16px}
+body.puzzles-mode>:not(#puzzlePage):not(script){display:none!important}
+.puzzle-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.puzzle-head h1{margin:8px 0}
+.puzzle-info{max-width:560px;margin:10px auto;color:#cbd5e1}
+#puzzleBoard{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:min(92vw,560px);aspect-ratio:1;margin:18px auto;border:5px solid #10131b;border-radius:5px;overflow:hidden}
+.puzzle-message{min-height:28px;font-weight:bold;margin:12px}
+.puzzle-actions{margin:12px}
+h1{margin:8px 0 8px}
+.player-count{font-size:15px;font-weight:bold;color:#a7f3d0;margin:0 auto 14px}
+button,input,select{padding:9px 12px;border:0;border-radius:6px;font-size:14px;margin:4px}
+button{background:#4f46e5;color:white;cursor:pointer}
+button:hover{background:#6366f1}
+input,select{background:#303442;color:white}
+details{max-width:620px;margin:9px auto;background:#222633;padding:12px;border-radius:10px;text-align:left}
+summary{cursor:pointer;font-weight:bold;font-size:16px}
+.dropdown-content{text-align:center;padding-top:10px}
+.variant-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.variant-list label{padding:9px;background:#303442;border-radius:6px;text-align:left}
+.variant-list input{margin-right:7px}
+#status{font-size:18px;font-weight:bold;margin:12px}
+#board{
+ display:grid;
+ grid-template-columns:repeat(8,minmax(0,1fr));
+ grid-template-rows:repeat(8,minmax(0,1fr));
+ width:min(92vw,560px);
+ aspect-ratio:1/1;
+ height:auto;
+ margin:18px auto;
+ border:5px solid #10131b;
+ border-radius:5px;
+ overflow:hidden
+}
+.square{width:100%;height:100%;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer}
+.light{background:#e7d5b5}
+.dark{background:#75513a}
+.piece{
+ width:76%;height:76%;border-radius:50%;
+ display:flex;align-items:center;justify-content:center;
+ border:3px solid rgba(0,0,0,.45);
+ box-shadow:inset 0 3px 5px #ffffff55,0 3px 4px #0008;
+ font-size:clamp(13px,3vw,25px);font-weight:bold;user-select:none
+}
+.red{background:#d93636;color:white}
+.black{background:#24252b;color:white}
+.king:after{content:"♛"}
+.selected{outline:4px solid #facc15;outline-offset:-4px}
+.possible{background:#4b9563!important}
+#clocks{display:flex;justify-content:center;gap:30px;font-size:19px}
+.clock-active{color:#facc15}
+.small{font-size:12px;color:#aab1c2}
+.review-box{max-width:620px;margin:10px auto;padding:12px;background:#171b26;border-radius:8px;text-align:left}
+.review-item{padding:9px;margin:7px 0;border-radius:6px;background:#303442;font-size:13px}
+.review-good{border-left:4px solid #22c55e}.review-bad{border-left:4px solid #ef4444}.review-neutral{border-left:4px solid #eab308}
+.bottom-controls{margin:16px}
+@media(max-width:420px){body{padding:8px}.variant-list{grid-template-columns:1fr}#clocks{font-size:16px;gap:15px}}
+</style>
+</head>
+<body>
+
+<div class="topbar"><h1>checkers.com</h1><button class="tournament-nav" onclick="openTournamentPage()">Tournament</button><button class="puzzle-nav" onclick="openPuzzles()">Puzzles</button><button class="lessons-nav" onclick="openLessons()">Lessons</button></div>
+<div id="playerCount" class="player-count">Players online in this lobby: 0</div>
+
+<details>
+ <summary>Username</summary>
+ <div class="dropdown-content">
+  <input id="username" maxlength="18" placeholder="Enter username">
+  <button onclick="saveUsername()">Save Username</button>
+  <div id="usernameStatus" class="small"></div>
+ </div>
+</details>
+
+<details>
+ <summary>Game Mode</summary>
+ <div class="dropdown-content">
+  <button onclick="setMode('local')">Two Players</button>
+  <button onclick="setMode('bot')">Play Bot</button>
+  <button onclick="startOnline()">Online Play</button>
+  <button onclick="disconnectOnline()">Leave Online Game</button>
+  <div id="modeStatus" class="small">Two-player game</div>
+  <div id="onlineStatus" class="small">Not connected</div>
+ </div>
+</details>
+
+<details>
+ <summary>Time Control</summary>
+ <div class="dropdown-content">
+  <select id="timeControl" onchange="changeTimeControl()">
+   <option value="0">Unlimited</option>
+   <option value="60">1 Minute</option>
+   <option value="180">3 Minutes</option>
+   <option value="300" selected>5 Minutes</option>
+   <option value="600">10 Minutes</option>
+  </select>
+  <div id="clocks">
+   <div id="redClock">Red: 5:00</div>
+   <div id="blackClock">Black: 5:00</div>
+  </div>
+ </div>
+</details>
+
+<details>
+ <summary>Variants</summary>
+ <div class="dropdown-content">
+  <div class="variant-list">
+   <label><input type="checkbox" id="variantExtra">Extra Jumping</label>
+   <label><input type="checkbox" id="variantNoKings">No Kings</label>
+   <label><input type="checkbox" id="variantFast">Fast Pieces</label>
+   <label><input type="checkbox" id="variantRandom">Random Starting Board</label>
+   <label><input type="checkbox" id="variantFlying">Flying Kings</label>
+   <label><input type="checkbox" id="variantCrazy">Crazyhouse Checkers</label>
+  </div>
+  <p class="small">Choose variants before starting a new game.</p>
+ </div>
+</details>
+
+<details>
+ <summary>Game Review</summary>
+ <div class="dropdown-content">
+  <button onclick="reviewGame()">Review My Moves</button>
+  <button onclick="clearReview()">Clear Review</button>
+  <div id="reviewSummary" class="small">Play some moves, then review the game to see what went well and what could be improved.</div>
+  <div id="reviewResults" class="review-box"><div class="small">Your move-by-move feedback will appear here.</div></div>
+ </div>
+</details>
+
+<div id="status">Red's turn</div>
+<div id="board"></div>
+
+<div class="bottom-controls">
+ <button onclick="newGame()">New Game</button>
+ <button onclick="undoMove()">Undo Move</button>
+</div>
+
+<div id="tournamentPage">
+ <div class="puzzle-head"><button onclick="closeTournamentPage()">← Back to Game</button><h1>checkers.com Tournament</h1><span></span></div>
+ <p class="tour-note">Create a private tournament and share its code, join a friend's code, or enter the shared random-tournament room. The host controls tournament rules and starts each bracket match. Players play directly against their assigned opponent; the host records the winner and the loser is eliminated.</p>
+ <div class="tour-panel" id="tourJoinPanel">
+  <h3>Enter a tournament</h3>
+  <div class="tour-row"><button onclick="createTournament(false)">Create Tournament</button><button onclick="createTournament(true)">Host Random Tournament</button></div>
+  <div class="tour-row"><input id="tourCodeInput" placeholder="Tournament code" maxlength="24"><button onclick="joinTournamentByCode()">Join by Code</button><button onclick="joinRandomTournament()">Random Tournament</button></div>
+  <div id="tourConnectionStatus" class="small">Not in a tournament.</div>
+ </div>
+ <div class="tour-panel" id="tourLobbyPanel" style="display:none">
+  <h3>Tournament Lobby</h3>
+  <p>Code: <strong id="tourCodeDisplay">—</strong> <button onclick="copyTournamentCode()">Copy Code</button></p>
+  <p id="tourHostLabel" class="small"></p>
+  <div id="tourRulesEditor">
+   <h3>Host rules</h3>
+   <label>Time control <select id="tourTime"><option value="0">Unlimited</option><option value="60">1 minute</option><option value="180">3 minutes</option><option value="300" selected>5 minutes</option><option value="600">10 minutes</option></select></label>
+   <label><input type="checkbox" id="tourMandatoryCapture"> Captures mandatory</label>
+   <div class="variant-list">
+    <label><input type="checkbox" id="tourExtra">Extra Jumping</label><label><input type="checkbox" id="tourNoKings">No Kings</label>
+    <label><input type="checkbox" id="tourFast">Fast Pieces</label><label><input type="checkbox" id="tourRandom">Random Starting Board</label>
+    <label><input type="checkbox" id="tourFlying">Flying Kings</label><label><input type="checkbox" id="tourCrazy">Crazyhouse Checkers</label>
+   </div>
+   <button onclick="publishTournamentRules()">Save Tournament Rules</button>
+  </div>
+  <p><strong>Players (<span id="tourPlayerCount">0</span>)</strong></p><div id="tourPlayers" class="tour-list"></div>
+  <div class="tour-row" id="tourHostActions"><button onclick="startTournamentBracket()">Start Tournament</button><button onclick="closeTournament()">Close Tournament</button></div>
+  <h3>Elimination bracket</h3><div id="tourBracket" class="tour-list">The host has not started the tournament.</div>
+  <p id="tourPlayerStatus" class="small"></p>
+ </div>
+</div>
+
+<div id="puzzlePage">
+ <div class="puzzle-head"><button onclick="closePuzzles()">← Back to Game</button><h1>checkers.com Puzzles</h1><span></span></div>
+ <p class="puzzle-info">Each position comes from a randomized legal game. The puzzle engine searches four half-moves ahead and compares every legal Red move against Black’s strongest reply. Difficulty reflects the number of candidate moves and how close the best alternatives are.</p>
+ <div id="puzzleProgress" class="small"></div>
+ <h2 id="puzzleTitle">Puzzle 1</h2>
+ <div id="puzzleBoard"></div>
+ <div id="puzzleMessage" class="puzzle-message">Choose a red piece to begin.</div>
+ <div class="puzzle-actions"><button onclick="checkPuzzleHint()">Hint</button><button onclick="resetPuzzle()">Restart Puzzle</button><button onclick="nextPuzzle()">Next Puzzle</button></div>
+</div>
+
+<div id="lessonsPage">
+ <div class="puzzle-head"><button onclick="closeLessons()">← Back to Game</button><h1>Checkers Lessons</h1><span></span></div>
+ <p class="puzzle-info">Learn the rules and build stronger checkers habits. Work through each short lesson, then answer its quick question.</p>
+ <div id="lessonProgress" class="small"></div>
+ <div class="lesson-card">
+  <h2 id="lessonTitle">Lesson 1: How the board works</h2>
+  <p id="lessonText"></p>
+  <div id="lessonDiagram"></div>
+  <div class="lesson-quiz"><strong id="lessonQuestion"></strong><div id="lessonChoices"></div><div id="lessonFeedback" class="lesson-feedback"></div></div>
+ </div>
+ <div class="lesson-nav"><button onclick="previousLesson()">Previous</button><button onclick="checkLessonAnswer()">Check Answer</button><button onclick="nextLesson()">Next Lesson</button></div>
+ <div id="lessonComplete" class="small"></div>
+</div>
+
+<script>
+const boardElement=document.getElementById("board");
+const statusElement=document.getElementById("status");
+const onlineStatus=document.getElementById("onlineStatus");
+const playerCountElement=document.getElementById("playerCount");
+let playersOnline=0;
+function updatePlayerCount(count){
+ playersOnline=Math.max(0,Number(count)||0);
+ playerCountElement.textContent="Players online in this lobby: "+playersOnline;
+}
+const LOBBY_ID="browser-checkers-auto-match-v1";
+
+let board=[];
+let turn="red";
+let selected=null;
+let possibleMoves=[];
+let history=[];
+let moveLog=[];
+let gameOver=false;
+let mode="local";
+let initialSeconds=300;
+let clocks={red:300,black:300};
+let timer=null;
+let lastTick=Date.now();
+let extraJumpPiece=null;
+
+let variants={
+ extra:false,noKings:false,fast:false,
+ random:false,flying:false,crazy:false
+};
+
+let username=localStorage.getItem("checkersUsername")||"Player";
+let peer=null;
+let connection=null;
+let onlineColor=null;
+let onlineConnected=false;
+let onlineSearching=false;
+let searchTimeout=null;
+let retryTimer=null;
+let searchStarted=0;
+let isLobbyHost=false;
+let receivedInitialState=false;
+let mandatoryCapture=false;
+
+document.getElementById("username").value=username;
+updateUsernameStatus();
+
+function saveUsername(){
+ const value=document.getElementById("username").value.trim();
+ if(!value){alert("Please enter a username.");return}
+ username=value.slice(0,18);
+ localStorage.setItem("checkersUsername",username);
+ updateUsernameStatus();
+}
+function updateUsernameStatus(){
+ document.getElementById("usernameStatus").textContent="Username: "+username;
+}
+
+function readVariants(){
+ variants={
+  extra:document.getElementById("variantExtra").checked,
+  noKings:document.getElementById("variantNoKings").checked,
+  fast:document.getElementById("variantFast").checked,
+  random:document.getElementById("variantRandom").checked,
+  flying:document.getElementById("variantFlying").checked,
+  crazy:document.getElementById("variantCrazy").checked
+ };
+}
+function updateVariantControls(){
+ document.getElementById("variantExtra").checked=variants.extra;
+ document.getElementById("variantNoKings").checked=variants.noKings;
+ document.getElementById("variantFast").checked=variants.fast;
+ document.getElementById("variantRandom").checked=variants.random;
+ document.getElementById("variantFlying").checked=variants.flying;
+ document.getElementById("variantCrazy").checked=variants.crazy;
+}
+
+function emptyBoard(){
+ return Array.from({length:8},()=>Array(8).fill(null));
+}
+function inside(r,c){return r>=0&&r<8&&c>=0&&c<8}
+function shuffle(array){
+ for(let i=array.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [array[i],array[j]]=[array[j],array[i]];
+ }
+}
+function initialBoard(){
+ const b=emptyBoard();
+ if(variants.random){
+  const redSquares=[],blackSquares=[];
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+   if((r+c)%2===1){
+    if(r<4)redSquares.push([r,c]);
+    if(r>3)blackSquares.push([r,c]);
+   }
+  }
+  shuffle(redSquares);shuffle(blackSquares);
+  redSquares.slice(0,12).forEach(([r,c])=>b[r][c]={color:"red",king:false});
+  blackSquares.slice(0,12).forEach(([r,c])=>b[r][c]={color:"black",king:false});
+ }else{
+  for(let r=0;r<3;r++)for(let c=0;c<8;c++)
+   if((r+c)%2===1)b[r][c]={color:"red",king:false};
+  for(let r=5;r<8;r++)for(let c=0;c<8;c++)
+   if((r+c)%2===1)b[r][c]={color:"black",king:false};
+ }
+ return b;
+}
+
+function directions(piece){
+ if(piece.king)return [[1,1],[1,-1],[-1,1],[-1,-1]];
+ return piece.color==="red"?[[1,1],[1,-1]]:[[-1,1],[-1,-1]];
+}
+
+function getMoves(r,c,capturesOnly=false){
+ const piece=board[r][c];
+ if(!piece)return [];
+ const moves=[];
+
+ for(const [dr,dc] of directions(piece)){
+  if(piece.king&&variants.flying){
+   let nr=r+dr,nc=c+dc,enemy=null;
+   while(inside(nr,nc)){
+    const target=board[nr][nc];
+    if(!target){
+     if(!capturesOnly||enemy)moves.push({r:nr,c:nc,capture:enemy});
+    }else if(target.color!==piece.color){
+     if(enemy)break;
+     enemy={r:nr,c:nc};
+    }else break;
+    nr+=dr;nc+=dc;
+   }
+  }else{
+   const nr=r+dr,nc=c+dc;
+   if(!inside(nr,nc))continue;
+   if(!board[nr][nc]&&!capturesOnly){
+    moves.push({r:nr,c:nc,capture:null});
+   }else if(board[nr][nc]&&board[nr][nc].color!==piece.color){
+    const jr=nr+dr,jc=nc+dc;
+    if(inside(jr,jc)&&!board[jr][jc]){
+     moves.push({r:jr,c:jc,capture:{r:nr,c:nc}});
+    }
+   }
+  }
+ }
+
+ if(variants.fast&&!piece.king&&!capturesOnly){
+  for(const [dr,dc] of directions(piece)){
+   const nr=r+2*dr,nc=c+2*dc;
+   const mr=r+dr,mc=c+dc;
+   if(inside(nr,nc)&&!board[mr][mc]&&!board[nr][nc]){
+    moves.push({r:nr,c:nc,capture:null});
+   }
+  }
+ }
+ return moves;
+}
+
+function allMoves(color){
+ const result=[];
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  const p=board[r][c];
+  if(p&&p.color===color){
+   getMoves(r,c).forEach(m=>result.push({from:{r,c},to:m}));
+  }
+ }
+ return result;
+}
+
+function randomEmptyDarkSquare(){
+ const empty=[];
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  if((r+c)%2===1&&!board[r][c])empty.push({r,c});
+ }
+ return empty.length?empty[Math.floor(Math.random()*empty.length)]:null;
+}
+
+function playSound(){
+ try{
+  const C=window.AudioContext||window.webkitAudioContext;
+  const ctx=new C();
+  const osc=ctx.createOscillator();
+  const gain=ctx.createGain();
+  osc.type="sine";osc.frequency.value=620;
+  gain.gain.setValueAtTime(.08,ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.12);
+  osc.connect(gain);gain.connect(ctx.destination);
+  osc.start();osc.stop(ctx.currentTime+.12);
+  osc.onended=()=>ctx.close();
+ }catch(e){}
+}
+
+function saveHistory(){
+ history.push({
+  board:JSON.parse(JSON.stringify(board)),
+  turn,clocks:{...clocks},gameOver,
+  extraJumpPiece:extraJumpPiece?{...extraJumpPiece}:null
+ });
+ if(history.length>100)history.shift();
+}
+
+function makeMove(from,to){
+ if(gameOver)return;
+ const piece=board[from.r][from.c];
+ if(!piece||piece.color!==turn)return;
+ const movingColor=turn;
+ const hadCapture=allMoves(movingColor).some(x=>!!x.to.capture);
+ const wasKing=!!piece.king;
+ const captured=to.capture?board[to.capture.r][to.capture.c]:null;
+ const capturedKing=!!(captured&&captured.king);
+ saveHistory();
+
+ board[to.r][to.c]=piece;
+ board[from.r][from.c]=null;
+
+ if(captured){
+  board[to.capture.r][to.capture.c]=null;
+  if(variants.crazy){
+   const spawn=randomEmptyDarkSquare();
+   if(spawn){
+    board[spawn.r][spawn.c]={
+     color:piece.color,
+     king:!!captured.king
+    };
+   }
+  }
+ }
+
+ if(!variants.noKings){
+  if(piece.color==="red"&&to.r===7)piece.king=true;
+  if(piece.color==="black"&&to.r===0)piece.king=true;
+ }
+
+ const promoted=!wasKing&&!!piece.king;
+ const opponent=movingColor==="red"?"black":"red";
+ let threatened=false;
+ for(let rr=0;rr<8&&!threatened;rr++)for(let cc=0;cc<8&&!threatened;cc++){
+  const enemy=board[rr][cc];
+  if(enemy&&enemy.color===opponent){
+   threatened=getMoves(rr,cc).some(m=>m.capture&&m.capture.r===to.r&&m.capture.c===to.c);
+  }
+ }
+ let reviewLabel="Solid move";
+ let reviewType="neutral";
+ let reviewNote="This move is legal. Look for ways to improve your position and keep your pieces protected.";
+ if(threatened){
+  reviewLabel="Needs improvement";reviewType="bad";
+  reviewNote="Your moved piece can be captured on the opponent's next turn. Check whether you can move to a safer square or create a stronger threat.";
+ }else if(!captured&&hadCapture){
+  reviewLabel="Missed capture";reviewType="bad";
+  reviewNote="You had a capture available but chose a non-capturing move. Captures are optional in this game, but taking a free piece is often valuable.";
+ }else if(captured){
+  reviewLabel="Good move";reviewType="good";
+  reviewNote="You captured an opposing piece"+(capturedKing?", including a king":"")+". Captures help reduce your opponent's options.";
+ }else if(promoted){
+  reviewLabel="Excellent move";reviewType="good";
+  reviewNote="You reached the far edge and promoted to a king. Kings can move and capture in both directions.";
+ }else if(wasKing){
+  reviewLabel="Good positional move";reviewType="good";
+  reviewNote="You moved a king while leaving it safe from an immediate capture.";
+ }
+ moveLog.push({color:movingColor,from:{...from},to:{r:to.r,c:to.c},capture:!!captured,label:reviewLabel,type:reviewType,note:reviewNote});
+ playSound();
+
+ if(captured&&variants.extra){
+  const more=getMoves(to.r,to.c,true);
+  if(more.length){
+   selected={r:to.r,c:to.c};
+   possibleMoves=more;
+   extraJumpPiece={r:to.r,c:to.c};
+   render();
+   sendOnlineState();
+   return;
+  }
+ }
+
+ selected=null;
+ possibleMoves=[];
+ extraJumpPiece=null;
+ endTurn();
+}
+
+function endTurn(){
+ turn=turn==="red"?"black":"red";
+ selected=null;possibleMoves=[];extraJumpPiece=null;
+ checkGameOver();
+ render();
+ sendOnlineState();
+ if(!gameOver&&mode==="bot"&&turn==="black")setTimeout(botMove,450);
+}
+
+function checkGameOver(){
+ if(allMoves(turn).length===0){
+  gameOver=true;
+  stopClock();
+  statusElement.textContent=(turn==="red"?"Black":"Red")+" wins!";
+ }
+}
+
+function clickSquare(r,c){
+ if(gameOver)return;
+ if(mode==="online"&&(!onlineConnected||turn!==onlineColor))return;
+ if(mode==="bot"&&turn==="black")return;
+
+ const piece=board[r][c];
+ if(selected){
+  const move=possibleMoves.find(m=>m.r===r&&m.c===c);
+  if(move){makeMove(selected,move);return}
+ }
+ if(piece&&piece.color===turn){
+  if(extraJumpPiece&&(extraJumpPiece.r!==r||extraJumpPiece.c!==c))return;
+  selected={r,c};
+  possibleMoves=getMoves(r,c);
+ }else{
+  selected=null;possibleMoves=[];
+ }
+ render();
+}
+
+function render(){
+ boardElement.innerHTML="";
+ const flip=onlineColor==="black";
+
+ for(let vr=0;vr<8;vr++)for(let vc=0;vc<8;vc++){
+  const r=flip?7-vr:vr,c=flip?7-vc:vc;
+  const square=document.createElement("div");
+  square.className="square "+((r+c)%2===0?"light":"dark");
+  if(selected&&selected.r===r&&selected.c===c)square.classList.add("selected");
+  if(possibleMoves.some(m=>m.r===r&&m.c===c))square.classList.add("possible");
+
+  const piece=board[r][c];
+  if(piece){
+   const el=document.createElement("div");
+   el.className="piece "+piece.color+(piece.king?" king":"");
+   square.appendChild(el);
+  }
+  square.addEventListener("click",()=>clickSquare(r,c));
+  boardElement.appendChild(square);
+ }
+
+ if(!gameOver){
+  statusElement.textContent=(turn==="red"?"Red":"Black")+"'s turn";
+  if(extraJumpPiece)statusElement.textContent+=" — Continue jumping";
+  if(mode==="online"&&onlineConnected&&turn!==onlineColor)
+   statusElement.textContent+=" — Waiting for opponent";
+  if(mode==="online"&&!onlineConnected)
+   statusElement.textContent="Waiting for online connection...";
+ }
+ updateClocks();
+}
+
+
+function squareName(pos){return String.fromCharCode(65+pos.c)+(8-pos.r)}
+function clearReviewDisplay(){
+ const summary=document.getElementById("reviewSummary");
+ const results=document.getElementById("reviewResults");
+ if(summary)summary.textContent="Play some moves, then review the game to see what went well and what could be improved.";
+ if(results)results.innerHTML='<div class="small">Your move-by-move feedback will appear here.</div>';
+}
+function clearReview(){moveLog=[];clearReviewDisplay()}
+function reviewGame(){
+ const summary=document.getElementById("reviewSummary");
+ const results=document.getElementById("reviewResults");
+ if(!moveLog.length){summary.textContent="No moves to review yet. Make a few moves first.";results.innerHTML="";return}
+ const good=moveLog.filter(m=>m.type==="good").length;
+ const bad=moveLog.filter(m=>m.type==="bad").length;
+ const neutral=moveLog.length-good-bad;
+ const reviewed=moveLog.filter(m=>mode!=="online"||m.color===onlineColor);
+ const myMoves=reviewed.length?reviewed:moveLog;
+ const myGood=myMoves.filter(m=>m.type==="good").length;
+ const myBad=myMoves.filter(m=>m.type==="bad").length;
+ summary.textContent="Reviewed "+myMoves.length+" moves: "+myGood+" good, "+myBad+" to improve, "+(myMoves.length-myGood-myBad)+" solid. This is a rule-based coach, not a perfect chess-style engine.";
+ results.innerHTML="";
+ myMoves.forEach((m,index)=>{
+  const item=document.createElement("div");
+  item.className="review-item review-"+m.type;
+  const heading=document.createElement("strong");
+  heading.textContent=(m.color.toUpperCase())+" — "+m.label;
+  const detail=document.createElement("div");
+  detail.style.marginTop="5px";
+  detail.textContent="Move "+(index+1)+": "+squareName(m.from)+" to "+squareName(m.to)+". "+m.note;
+  item.appendChild(heading);item.appendChild(detail);results.appendChild(item);
+ });
+ if(!myMoves.length){results.textContent="No moves by your side have been recorded yet."}
+}
+
+function botMove(){
+ if(gameOver||turn!=="black"||mode!=="bot")return;
+ const moves=allMoves("black");
+ if(!moves.length){checkGameOver();render();return}
+ const captures=moves.filter(m=>m.to.capture);
+ const choices=captures.length?captures:moves;
+ const chosen=choices[Math.floor(Math.random()*choices.length)];
+ makeMove(chosen.from,chosen.to);
+}
+
+function setMode(next){
+ if(next==="online"){startOnline();return}
+ if(onlineSearching||onlineConnected)disconnectOnline();
+ mode=next;
+ onlineColor=null;
+ document.getElementById("modeStatus").textContent=
+  next==="bot"?"Playing against the bot":"Two-player game";
+ newGame();
+}
+
+function newGame(){
+ if(mode==="online"&&onlineConnected&&onlineColor!=="red"){
+  onlineStatus.textContent="Only the host can start a new online game.";
+  return;
+ }
+ readVariants();
+ board=initialBoard();
+ turn="red";selected=null;possibleMoves=[];extraJumpPiece=null;
+ history=[];moveLog=[];clearReviewDisplay();gameOver=false;
+ clocks={red:initialSeconds,black:initialSeconds};
+ startClock();render();
+ if(mode==="online"&&onlineConnected){
+  sendOnline({type:"newgame",state:getOnlineState()});
+ }
+}
+
+function undoMove(){
+ if(mode==="online"){
+  onlineStatus.textContent="Undo is unavailable in online games.";
+  return;
+ }
+ if(!history.length)return;
+ if(mode==="bot"&&turn==="red"&&history.length>=2)history.pop();
+ const s=history.pop();
+ if(!s)return;
+ if(moveLog.length)moveLog.pop();
+ clearReviewDisplay();
+ board=s.board;turn=s.turn;clocks=s.clocks;gameOver=s.gameOver;
+ extraJumpPiece=s.extraJumpPiece;
+ selected=null;possibleMoves=[];
+ startClock();render();
+}
+
+function changeTimeControl(){
+ initialSeconds=Number(document.getElementById("timeControl").value);
+ if(mode==="online"&&onlineConnected&&onlineColor!=="red"){
+  onlineStatus.textContent="The host controls the online time setting.";
+  return;
+ }
+ clocks={red:initialSeconds,black:initialSeconds};
+ startClock();updateClocks();
+ if(mode==="online"&&onlineConnected)
+  sendOnline({type:"settings",state:getOnlineState()});
+}
+
+function formatTime(seconds){
+ if(initialSeconds===0)return "∞";
+ seconds=Math.max(0,Math.ceil(seconds));
+ return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+}
+function updateClocks(){
+ document.getElementById("redClock").textContent="Red: "+formatTime(clocks.red);
+ document.getElementById("blackClock").textContent="Black: "+formatTime(clocks.black);
+ document.getElementById("redClock").className=turn==="red"&&!gameOver?"clock-active":"";
+ document.getElementById("blackClock").className=turn==="black"&&!gameOver?"clock-active":"";
+}
+function startClock(){
+ stopClock();
+ lastTick=Date.now();
+ if(initialSeconds===0)return;
+ timer=setInterval(()=>{
+  if(gameOver)return;
+  if(mode==="online"&&!onlineConnected)return;
+  const now=Date.now();
+  const elapsed=(now-lastTick)/1000;
+  lastTick=now;
+  clocks[turn]-=elapsed;
+  if(clocks[turn]<=0){
+   clocks[turn]=0;gameOver=true;stopClock();
+   statusElement.textContent=(turn==="red"?"Black":"Red")+" wins on time!";
+   sendOnlineState();
+  }
+  updateClocks();
+ },200);
+}
+function stopClock(){
+ if(timer){clearInterval(timer);timer=null}
+}
+
+/* ONLINE PLAY */
+
+function getOnlineState(){
+ return {
+  board,turn,clocks,gameOver,initialSeconds,
+  variants,extraJumpPiece
+ };
+}
+function sendOnline(data){
+ try{
+  if(connection&&connection.open)connection.send(data);
+ }catch(e){}
+}
+function sendOnlineState(){
+ if(mode==="online"&&onlineConnected){
+  sendOnline({type:"state",state:getOnlineState()});
+ }
+}
+function applyOnlineState(s){
+ if(!s)return;
+ board=s.board;
+ turn=s.turn;
+ clocks=s.clocks;
+ gameOver=s.gameOver;
+ initialSeconds=s.initialSeconds;
+ variants=s.variants||variants;
+ extraJumpPiece=s.extraJumpPiece||null;
+ selected=null;possibleMoves=[];
+ updateVariantControls();
+ document.getElementById("timeControl").value=String(initialSeconds);
+ startClock();render();
+}
+
+function cleanupPeer(){
+ clearTimeout(searchTimeout);
+ clearTimeout(retryTimer);
+ searchTimeout=null;retryTimer=null;
+ try{if(connection)connection.close()}catch(e){}
+ try{if(peer)peer.destroy()}catch(e){}
+ connection=null;peer=null;
+ onlineConnected=false;
+ onlineSearching=false;
+ onlineColor=null;
+ isLobbyHost=false;
+ updatePlayerCount(0);
+}
+
+function disconnectOnline(){
+ const wasOnline=mode==="online";
+ cleanupPeer();
+ if(wasOnline){
+  mode="local";
+  document.getElementById("modeStatus").textContent="Two-player game";
+  onlineStatus.textContent="Disconnected.";
+  newGame();
+ }
+}
+
+function startOnline(){
+ cleanupPeer();
+ saveUsername();
+ mode="online";
+ onlineSearching=true;
+ onlineConnected=false;
+ onlineColor=null;
+ updatePlayerCount(0);
+ receivedInitialState=false;
+ searchStarted=Date.now();
+ document.getElementById("modeStatus").textContent="Online matchmaking";
+ onlineStatus.textContent="Searching for an opponent... (up to 60 seconds)";
+ statusElement.textContent="Searching for an opponent...";
+ selected=null;possibleMoves=[];
+ render();
+
+ if(typeof Peer==="undefined"){
+  onlineStatus.textContent="Online connection library did not load. Check your internet connection.";
+  onlineSearching=false;
+  return;
+ }
+
+ searchTimeout=setTimeout(()=>{
+  if(onlineSearching&&!onlineConnected){
+   cleanupPeer();
+   onlineStatus.textContent="No opponent found. Please try again.";
+   statusElement.textContent="Online search timed out.";
+  }
+ },60000);
+
+ // First try to claim the shared lobby ID. If it is already claimed,
+ // connect to the existing host as the joining player.
+ try{
+  peer=new Peer(LOBBY_ID);
+ }catch(e){
+  onlineStatus.textContent="Could not start online matchmaking.";
+  cleanupPeer();
+  return;
+ }
+
+ peer.on("open",id=>{
+  if(id===LOBBY_ID){
+   becomeHost();
+  }else{
+   connectAsGuest();
+  }
+ });
+
+ peer.on("connection",conn=>{
+  if(!isLobbyHost||onlineConnected){
+   conn.close();
+   return;
+  }
+  acceptGuest(conn);
+ });
+
+ peer.on("error",err=>{
+  if(!onlineSearching&&!onlineConnected)return;
+  if(err.type==="unavailable-id"){
+   // Lobby is occupied. Use a separate Peer connection as the guest.
+   try{peer.destroy()}catch(e){}
+   peer=null;
+   connectAsGuest();
+  }else if(err.type==="peer-unavailable"){
+   retryGuest();
+  }else{
+   onlineStatus.textContent="Online error: "+err.type;
+  }
+ });
+}
+
+function becomeHost(){
+ if(!onlineSearching)return;
+ isLobbyHost=true;
+ onlineColor="red";
+ updatePlayerCount(1);
+ onlineStatus.textContent="Waiting for an opponent...";
+ board=initialBoard();
+ turn="red";gameOver=false;
+ clocks={red:initialSeconds,black:initialSeconds};
+ render();
+}
+
+function connectAsGuest(){
+ if(!onlineSearching||onlineConnected)return;
+ try{
+  peer=new Peer();
+ }catch(e){
+  retryGuest();
+  return;
+ }
+ peer.on("open",()=>{
+  attemptLobbyConnection();
+ });
+ peer.on("error",err=>{
+  if(err.type==="peer-unavailable")retryGuest();
+  else if(err.type!=="disconnected")
+   onlineStatus.textContent="Online error: "+err.type;
+ });
+}
+
+function attemptLobbyConnection(){
+ if(!onlineSearching||onlineConnected||!peer)return;
+ const conn=peer.connect(LOBBY_ID,{reliable:true});
+ if(!conn){
+  retryGuest();
+  return;
+ }
+ connection=conn;
+ let opened=false;
+ conn.on("open",()=>{
+  opened=true;
+  onlineConnected=true;
+  onlineSearching=false;
+  onlineColor="black";
+  updatePlayerCount(2);
+  clearTimeout(searchTimeout);
+  onlineStatus.textContent="Connected! You are Black.";
+  sendOnline({type:"hello",username});
+  render();
+ });
+ conn.on("data",handleOnlineData);
+ conn.on("close",()=>{
+  if(onlineConnected){
+   onlineConnected=false;
+   updatePlayerCount(0);
+   gameOver=true;stopClock();render();
+   onlineStatus.textContent="Opponent disconnected.";
+  }else if(onlineSearching){
+   retryGuest();
+  }
+ });
+ conn.on("error",()=>{
+  if(!opened&&onlineSearching)retryGuest();
+ });
+}
+
+function retryGuest(){
+ if(!onlineSearching||onlineConnected)return;
+ if(peer){
+  try{peer.destroy()}catch(e){}
+  peer=null;
+ }
+ connection=null;
+ clearTimeout(retryTimer);
+ retryTimer=setTimeout(()=>{
+  if(!onlineSearching)return;
+  try{
+   peer=new Peer();
+   peer.on("open",attemptLobbyConnection);
+   peer.on("error",()=>retryGuest());
+  }catch(e){retryGuest()}
+ },1200);
+}
+
+function acceptGuest(conn){
+ if(onlineConnected){conn.close();return}
+ connection=conn;
+ onlineColor="red";
+ onlineConnected=true;
+ onlineSearching=false;
+ updatePlayerCount(2);
+ clearTimeout(searchTimeout);
+ onlineStatus.textContent="Opponent connected! You are Red.";
+ conn.on("open",()=>{
+  sendOnline({type:"start",state:getOnlineState()});
+ });
+ conn.on("data",handleOnlineData);
+ conn.on("close",()=>{
+  onlineConnected=false;
+  updatePlayerCount(1);
+  gameOver=true;stopClock();render();
+  onlineStatus.textContent="Opponent disconnected.";
+ });
+ conn.on("error",()=>{
+  onlineStatus.textContent="Connection error.";
+ });
+}
+
+function handleOnlineData(data){
+ if(!data)return;
+ if(data.type==="hello"){
+  onlineStatus.textContent="Playing against "+data.username+". You are "+onlineColor+".";
+  if(onlineColor==="red")sendOnline({type:"start",state:getOnlineState()});
+  return;
+ }
+ if(data.type==="start"||data.type==="state"||data.type==="newgame"||data.type==="settings"){
+  if(onlineColor==="black"||data.type==="state"){
+   if(onlineConnected)updatePlayerCount(2);
+   applyOnlineState(data.state);
+  }
+ }
+}
+
+// Checkers puzzles: positions are produced by legal random play, then ranked with a minimax search.
+let puzzleIndex=0,puzzleBoard=[],puzzleSelected=null,puzzleSolved=false,currentPuzzle=null;
+function openPuzzles(){document.body.classList.add("puzzles-mode");document.getElementById("puzzlePage").style.display="block";loadPuzzle();}
+function closePuzzles(){document.body.classList.remove("puzzles-mode");document.getElementById("puzzlePage").style.display="none";}
+function puzzleCopy(b){return b.map(row=>row.map(x=>x?{color:x.color,king:!!x.king}:null));}
+function puzzleMoves(b,color){
+ const out=[];
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  const pc=b[r][c];if(!pc||pc.color!==color)continue;
+  const dirs=pc.king?[-1,1]:(color==='red'?[1]:[-1]);
+  for(const dr of dirs)for(const dc of [-1,1]){
+   const nr=r+dr,nc=c+dc;if(nr<0||nr>7||nc<0||nc>7)continue;
+   if(!b[nr][nc])out.push({from:[r,c],to:[nr,nc],capture:null});
+   else if(b[nr][nc].color!==color){const jr=r+2*dr,jc=c+2*dc;if(jr>=0&&jr<8&&jc>=0&&jc<8&&!b[jr][jc])out.push({from:[r,c],to:[jr,jc],capture:[nr,nc]});}
+  }
+ }
+ return out;
+}
+function puzzleApply(b,m){
+ const n=puzzleCopy(b),[fr,fc]=m.from,[tr,tc]=m.to,pc=n[fr][fc];n[fr][fc]=null;n[tr][tc]=pc;
+ if(m.capture)n[m.capture[0]][m.capture[1]]=null;
+ if((pc.color==='red'&&tr===7)||(pc.color==='black'&&tr===0))pc.king=true;
+ return n;
+}
+function puzzleCount(b,color){let n=0;for(const row of b)for(const p of row)if(p&&p.color===color)n++;return n;}
+function puzzleEval(b){
+ let score=0,red=0,black=0;
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  const p=b[r][c];if(!p)continue;const sign=p.color==='red'?1:-1;
+  if(p.color==='red')red++;else black++;
+  score+=sign*(p.king?3.25:1);
+  if(!p.king)score+=sign*(p.color==='red'?r:7-r)*0.045;
+  if(r>=2&&r<=5&&c>=2&&c<=5)score+=sign*0.09;
+  if((c===0||c===7)&&!p.king)score+=sign*0.06;
+ }
+ if(!red)return -100;if(!black)return 100;
+ score+=(puzzleMoves(b,'red').length-puzzleMoves(b,'black').length)*0.025;
+ return score;
+}
+function puzzleSearch(b,turn,depth,alpha,beta){
+ const moves=puzzleMoves(b,turn);
+ if(!moves.length)return turn==='red'?-80-depth:80+depth;
+ if(depth===0)return puzzleEval(b);
+ // Captures first improves pruning and makes tactical lines easier to see.
+ moves.sort((a,z)=>(z.capture?1:0)-(a.capture?1:0));
+ if(turn==='red'){
+  let best=-Infinity;for(const m of moves){const v=puzzleSearch(puzzleApply(b,m),'black',depth-1,alpha,beta);best=Math.max(best,v);alpha=Math.max(alpha,best);if(beta<=alpha)break;}return best;
+ }else{
+  let best=Infinity;for(const m of moves){const v=puzzleSearch(puzzleApply(b,m),'red',depth-1,alpha,beta);best=Math.min(best,v);beta=Math.min(beta,best);if(beta<=alpha)break;}return best;
+ }
+}
+function puzzleRank(b,depth=4){
+ const moves=puzzleMoves(b,'red');const ranked=moves.map(m=>({m,score:puzzleSearch(puzzleApply(b,m),'black',depth-1,-Infinity,Infinity)})).sort((a,z)=>z.score-a.score);
+ return ranked;
+}
+function puzzleRandomLegalPosition(){
+ const b=emptyBoard();
+ for(let r=0;r<3;r++)for(let c=0;c<8;c++)if((r+c)%2===1)b[r][c]={color:'red',king:false};
+ for(let r=5;r<8;r++)for(let c=0;c<8;c++)if((r+c)%2===1)b[r][c]={color:'black',king:false};
+ let turn='red';const plies=12+Math.floor(Math.random()*23);
+ for(let i=0;i<plies;i++){
+  const moves=puzzleMoves(b,turn);if(!moves.length)break;
+  // Prefer neither captures nor quiet moves too strongly; varied legal games create varied positions.
+  const caps=moves.filter(m=>m.capture);let pool=moves;
+  if(caps.length&&Math.random()<0.58)pool=caps;
+  const m=pool[Math.floor(Math.random()*pool.length)];const next=puzzleApply(b,m);
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++)b[r][c]=next[r][c];
+  turn=turn==='red'?'black':'red';
+ }
+ if(turn==='black'){const replies=puzzleMoves(b,'black');if(replies.length){const m=replies[Math.floor(Math.random()*replies.length)],next=puzzleApply(b,m);for(let r=0;r<8;r++)for(let c=0;c<8;c++)b[r][c]=next[r][c];}turn='red';}
+ return {board:b,turn};
+}
+function puzzleRating(ranked,b){
+ const count=ranked.length,gap=ranked.length>1?ranked[0].score-ranked[1].score:99;
+ const red=puzzleCount(b,'red'),black=puzzleCount(b,'black'),pieces=red+black;
+ const tactical=ranked[0].m.capture?1:0;
+ // A close second-best move and a wide choice tree make a harder decision; material and tactics add context.
+ let level=1;
+ if(count>=7||gap<0.28)level=4;
+ else if(count>=5||gap<0.65)level=3;
+ else if(count>=3||gap<1.15)level=2;
+ if(tactical&&gap>1.1)level=Math.max(1,level-1);
+ if(pieces<=10&&level>1)level--;
+ return {name:['Easy','Medium','Hard','Expert'][level-1],level,gap,count};
+}
+function generateRandomPuzzle(){
+ let best=null;
+ for(let attempt=0;attempt<500;attempt++){
+  const pos=puzzleRandomLegalPosition();if(pos.turn!=='red')continue;
+  const b=pos.board,red=puzzleCount(b,'red'),black=puzzleCount(b,'black');
+  if(red<3||black<3||red+black<9)continue;
+  const ranked=puzzleRank(b,4);if(ranked.length<2)continue;
+  const gap=ranked[0].score-ranked[1].score;
+  // Keep positions with a distinguishable best move; this prevents arbitrary guesses being marked correct.
+  if(gap<0.18)continue;
+  const rating=puzzleRating(ranked,b);
+  // Prefer genuinely decision-rich positions, but allow the generator to produce all ratings.
+  if(rating.level<2&&Math.random()<0.75)continue;
+  best={board:b,move:ranked[0].m,ranked,score:ranked[0].score,rating,depth:4};
+  if(rating.level>=3||attempt>100)break;
+ }
+ if(best)return best;
+ // Deterministic legal fallback, still scored by the same search rather than a hard-coded answer.
+ const b=emptyBoard();
+ [[0,1],[0,3],[1,0],[1,4],[2,1],[2,5],[3,2],[4,5],[5,0],[5,4],[6,3],[7,6]].forEach(([r,c],i)=>b[r][c]={color:i<6?'red':'black',king:i===2||i===9});
+ const ranked=puzzleRank(b,4);return {board:b,move:ranked[0].m,ranked,score:ranked[0].score,rating:puzzleRating(ranked,b),depth:4};
+}
+function puzzleSquareName(pos){return String.fromCharCode(65+pos[1])+(8-pos[0]);}
+function puzzleMoveName(m){return puzzleSquareName(m.from)+'-'+puzzleSquareName(m.to);}
+function loadPuzzle(){
+ currentPuzzle=generateRandomPuzzle();puzzleBoard=puzzleCopy(currentPuzzle.board);puzzleSelected=null;puzzleSolved=false;puzzleIndex++;
+ document.getElementById('puzzleTitle').textContent='Random Tactical Challenge';
+ document.getElementById('puzzleProgress').textContent=`Puzzle #${puzzleIndex} · ${currentPuzzle.rating.name} · Search depth ${currentPuzzle.depth} · ${puzzleCount(puzzleBoard,'red')} red vs ${puzzleCount(puzzleBoard,'black')} black`;
+ document.getElementById('puzzleMessage').textContent='Red to move. Find the strongest move. The position comes from a randomized legal game, and moves are evaluated several half-moves ahead.';
+ renderPuzzleBoard();
+}
+function renderPuzzleBoard(){
+ const el=document.getElementById('puzzleBoard');el.innerHTML='';
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  const sq=document.createElement('div');sq.className='square '+((r+c)%2?'dark':'light');const piece=puzzleBoard[r][c];
+  if(piece){const pc=document.createElement('div');pc.className='piece '+piece.color+(piece.king?' king':'');sq.appendChild(pc);}
+  if(puzzleSelected&&puzzleSelected[0]===r&&puzzleSelected[1]===c)sq.classList.add('selected');
+  sq.addEventListener('click',()=>puzzleClick(r,c));el.appendChild(sq);
+ }
+}
+function puzzleClick(r,c){
+ if(puzzleSolved)return;const piece=puzzleBoard[r][c];
+ if(!puzzleSelected){if(piece&&piece.color==='red'){puzzleSelected=[r,c];renderPuzzleBoard();}return;}
+ if(piece&&piece.color==='red'){puzzleSelected=[r,c];renderPuzzleBoard();return;}
+ const [fr,fc]=puzzleSelected;const legal=puzzleMoves(puzzleBoard,'red').find(m=>m.from[0]===fr&&m.from[1]===fc&&m.to[0]===r&&m.to[1]===c);
+ if(!legal){puzzleSelected=null;document.getElementById('puzzleMessage').textContent='That is not a legal move. Select a red piece and choose a legal diagonal move or jump.';renderPuzzleBoard();return;}
+ const answer=currentPuzzle.move;
+ if(fr===answer.from[0]&&fc===answer.from[1]&&r===answer.to[0]&&c===answer.to[1]){
+  puzzleBoard=puzzleApply(puzzleBoard,legal);puzzleSolved=true;puzzleSelected=null;
+  let reason=answer.capture?'The best move wins a piece with a jump.':(!currentPuzzle.board[fr][fc].king&&r===7?'The best move promotes to a king.':'The search prefers this move because it gives the strongest evaluated position after the opponent’s best reply.');
+  document.getElementById('puzzleMessage').textContent='Correct! '+reason+' Best move: '+puzzleMoveName(answer)+'.';
+ }else{
+  const chosen=currentPuzzle.ranked.find(x=>x.m.from[0]===fr&&x.m.from[1]===fc&&x.m.to[0]===r&&x.m.to[1]===c);
+  const gap=chosen?(currentPuzzle.ranked[0].score-chosen.score).toFixed(1):'—';
+  puzzleSelected=null;document.getElementById('puzzleMessage').textContent='Legal move, but the search rates it below the best move by '+gap+'. Check captures, exposed pieces, king safety, and what happens after the opponent replies.';
+ }
+ renderPuzzleBoard();
+}
+function checkPuzzleHint(){
+ const m=currentPuzzle.move,pc=currentPuzzle.board[m.from[0]][m.from[1]],from=puzzleSquareName(m.from);
+ const msg=m.capture?'Hint: look for a capture. Start with the piece on '+from+'.':(!pc.king&&m.to[0]===7?'Hint: look for a promotion route for the piece on '+from+'.':'Hint: compare the opponent’s strongest reply after each candidate move. The key piece starts on '+from+'.');
+ document.getElementById('puzzleMessage').textContent=msg;
+}
+function resetPuzzle(){puzzleBoard=puzzleCopy(currentPuzzle.board);puzzleSelected=null;puzzleSolved=false;document.getElementById('puzzleMessage').textContent='Try again. Red to move: find the strongest move.';renderPuzzleBoard();}
+function nextPuzzle(){loadPuzzle();}
+
+startClock();
+board=initialBoard();
+render();
+
+/* Tournament lobby and single-elimination bracket coordination.
+   PeerJS transports lobby messages; the host is authoritative for rules and results. */
+const RANDOM_TOURNAMENT_ID='checkers-com-random-tournament';
+let tourPeer=null,tourHost=false,tourRandom=false,tourCode='',tourConnections=new Map(),tourPlayers=[],tourRules={},tourBracket=[],tourStarted=false,tourSelfId='',tourHostId='',tourStatus='',tourActiveMatch=null;
+function openTournamentPage(){document.body.classList.add('tournament-mode');document.getElementById('tournamentPage').style.display='block';}
+function closeTournamentPage(){document.body.classList.remove('tournament-mode');document.getElementById('tournamentPage').style.display='none';}
+function tourSay(s){document.getElementById('tourConnectionStatus').textContent=s;}
+function randomTourCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
+function tourDefaultRules(){return {time:Number(document.getElementById('tourTime').value),mandatory:document.getElementById('tourMandatoryCapture').checked,variants:{extra:document.getElementById('tourExtra').checked,noKings:document.getElementById('tourNoKings').checked,fast:document.getElementById('tourFast').checked,random:document.getElementById('tourRandom').checked,flying:document.getElementById('tourFlying').checked,crazy:document.getElementById('tourCrazy').checked}};}
+function tourSetRuleInputs(r){document.getElementById('tourTime').value=String(r.time??300);document.getElementById('tourMandatoryCapture').checked=!!r.mandatory;let v=r.variants||{};for(const k of ['extra','noKings','fast','random','flying','crazy'])document.getElementById('tour'+k[0].toUpperCase()+k.slice(1)).checked=!!v[k];}
+function createTournament(randomRoom){
+ if(typeof Peer==='undefined'){tourSay('PeerJS could not load. Check your internet connection.');return;}
+ leaveTournament(false);tourHost=true;tourRandom=!!randomRoom;tourCode=randomRoom?'RANDOM':randomTourCode();tourHostId=randomRoom?RANDOM_TOURNAMENT_ID:'chk-tour-'+tourCode.toLowerCase();tourRules=tourDefaultRules();
+ tourPeer=new Peer(tourHostId);tourPeer.on('open',id=>{tourSelfId=id;tourPlayers=[{id,name:username,host:true,alive:true}];tourShowLobby();tourSay('Tournament created. Share the code with players.');tourBroadcast({type:'snapshot'});});
+ tourPeer.on('connection',conn=>{if(tourActiveMatch&&conn.peer===tourOpponentId(tourActiveMatch)){tourAttachGameConnection(conn,tourActiveMatch);return;}conn.on('open',()=>{});conn.on('data',d=>tourHostReceive(conn,d));conn.on('close',()=>{if(tourConnections.get(conn.peer)===conn){tourPlayers=tourPlayers.filter(p=>p.id!==conn.peer);tourConnections.delete(conn.peer);tourRefresh();tourBroadcast({type:'snapshot'});}});tourConnections.set(conn.peer,conn);});
+ tourPeer.on('error',e=>{tourSay(e.type==='unavailable-id'?'That tournament room is already in use. Choose another code or join the existing room.':'Tournament connection error: '+e.type);});
+}
+function joinTournamentByCode(){let code=document.getElementById('tourCodeInput').value.trim().toUpperCase().replace(/[^A-Z0-9-]/g,'');if(!code){tourSay('Enter the tournament code first.');return;}joinTournamentPeer('chk-tour-'+code.toLowerCase(),code);}
+function joinRandomTournament(){joinTournamentPeer(RANDOM_TOURNAMENT_ID,'RANDOM');}
+function joinTournamentPeer(id,code){
+ if(typeof Peer==='undefined'){tourSay('PeerJS could not load.');return;}leaveTournament(false);tourHost=false;tourCode=code;tourHostId=id;tourPeer=new Peer();tourPeer.on('open',myId=>{tourSelfId=myId;let conn=tourPeer.connect(id,{reliable:true});tourConnections.set(id,conn);conn.on('open',()=>{tourSay('Connected. Waiting for host approval and tournament details…');conn.send({type:'join',name:username});});conn.on('data',tourGuestReceive);conn.on('close',()=>tourSay('The tournament host disconnected.'));});tourPeer.on('connection',conn=>{if(tourActiveMatch&&conn.peer===tourOpponentId(tourActiveMatch))tourAttachGameConnection(conn,tourActiveMatch);});tourPeer.on('error',e=>tourSay(e.type==='peer-unavailable'?'Tournament not found or host is offline.':'Tournament connection error: '+e.type));
+}
+function tourShowLobby(){document.getElementById('tourJoinPanel').style.display='none';document.getElementById('tourLobbyPanel').style.display='block';document.getElementById('tourCodeDisplay').textContent=tourCode;document.getElementById('tourHostLabel').textContent='You are the tournament host. You control all tournament rules and results.';document.getElementById('tourRulesEditor').style.display='block';document.getElementById('tourHostActions').style.display='flex';tourSetRuleInputs(tourRules);tourRefresh();}
+function tourGuestLobby(){document.getElementById('tourJoinPanel').style.display='none';document.getElementById('tourLobbyPanel').style.display='block';document.getElementById('tourCodeDisplay').textContent=tourCode;document.getElementById('tourHostLabel').textContent='Host: '+(tourHostName||'Tournament organizer')+'. Only the host can change rules, start the bracket, or record winners.';document.getElementById('tourRulesEditor').style.display='none';document.getElementById('tourHostActions').style.display='none';tourRefresh();}
+let tourHostName='';
+function tourHostReceive(conn,d){if(!d)return;if(d.type==='join'){
+ if(tourStarted){conn.send({type:'closed',reason:'Tournament has already started.'});return;}
+ if(tourPlayers.some(p=>p.id===conn.peer))return;
+ tourPlayers.push({id:conn.peer,name:String(d.name||'Player').slice(0,18),host:false,alive:true});tourRefresh();tourBroadcast({type:'snapshot'});
+ }else if(d.type==='result-report'){/* Results are deliberately host-confirmed; players cannot self-eliminate or declare wins. */conn.send({type:'notice',message:'The host records official match results.'});}}
+function tourGuestReceive(d){if(!d)return;if(d.type==='snapshot'){tourPlayers=d.players||[];tourRules=d.rules||{};tourStarted=!!d.started;tourBracket=d.bracket||[];tourHostName=d.hostName||'Tournament host';tourGuestLobby();if(d.started)tourSetRuleInputs(tourRules);tourRefresh();}else if(d.type==='match-start'){tourStartAssignedMatch(d.match);}else if(d.type==='closed'){tourSay(d.reason||'Tournament closed.');leaveTournament(false);}else if(d.type==='notice'){tourSay(d.message);} }
+function tourBroadcast(extra={}){const payload={...extra,players:tourPlayers,rules:tourRules,started:tourStarted,bracket:tourBracket,hostName:username};for(const conn of tourConnections.values())if(conn&&conn.open)try{conn.send(payload)}catch(e){}}
+function tourRefresh(){
+ const count=document.getElementById('tourPlayerCount');if(count)count.textContent=tourPlayers.length;
+ const list=document.getElementById('tourPlayers');if(list)list.textContent=tourPlayers.map((p,i)=>(i+1)+'. '+p.name+(p.host?' (Host)':'')+(p.alive?' — Active':' — Eliminated')).join('\n')||'No players yet.';
+ const bracket=document.getElementById('tourBracket');if(bracket){if(!tourBracket.length)bracket.textContent=tourStarted?'Bracket is being prepared.':'The host has not started the tournament.';else{bracket.innerHTML='';tourBracket.forEach((m,i)=>{let div=document.createElement('div');div.className='tour-match';let label=document.createElement('div');label.textContent='Match '+(i+1)+': '+m.aName+' vs '+m.bName+' — '+(m.winnerName?'Winner: '+m.winnerName:m.status||'Awaiting result');div.appendChild(label);if(tourHost&&tourStarted&&!m.winnerName){let play=document.createElement('button');play.textContent=m.started?'Match launched':'Play match';play.disabled=!!m.started;play.onclick=()=>tourLaunchMatch(i);div.appendChild(play);}if(tourHost&&!m.winnerName){for(const [id,name] of [[m.a,m.aName],[m.b,m.bName]]){let btn=document.createElement('button');btn.textContent='Record '+name+' as winner';btn.onclick=()=>tourRecordWinner(i,id);div.appendChild(btn);}}bracket.appendChild(div);});}}
+ const me=tourPlayers.find(p=>p.id===tourSelfId);const ps=document.getElementById('tourPlayerStatus');if(ps)ps.textContent=me?(me.alive?'You are still in the tournament.':'You have been eliminated.'):(tourHost?'Host controls the tournament.':'Waiting for your player record…');
+}
+function tourOpponentId(m){return tourSelfId===m.a?m.b:m.a;}
+function tourLaunchMatch(index){
+ if(!tourHost)return;const m=tourBracket[index];if(!m||m.winner||m.started)return;
+ m.started=true;m.status='Players connecting';tourBroadcast({type:'match-start',match:{index,a:m.a,b:m.b,aName:m.aName,bName:m.bName}});
+ tourStartAssignedMatch({index,a:m.a,b:m.b,aName:m.aName,bName:m.bName});tourRefresh();tourSay('Match launched: '+m.aName+' (Red) vs '+m.bName+' (Black).');
+}
+function tourStartAssignedMatch(m){
+ if(!m||!tourSelfId||(tourSelfId!==m.a&&tourSelfId!==m.b))return;
+ tourActiveMatch=m;const color=tourSelfId===m.a?'red':'black';
+ // Apply the host's saved settings before initializing the match.
+ const v=tourRules.variants||{};variants={extra:!!v.extra,noKings:!!v.noKings,fast:!!v.fast,random:!!v.random,flying:!!v.flying,crazy:!!v.crazy};
+ mandatoryCapture=!!tourRules.mandatory;initialSeconds=Number(tourRules.time)||0;
+ updateVariantControls();document.getElementById('timeControl').value=String(initialSeconds);
+ mode='online';onlineColor=color;onlineSearching=false;onlineConnected=false;
+ document.getElementById('modeStatus').textContent='Tournament match';
+ document.body.classList.remove('tournament-mode');document.getElementById('tournamentPage').style.display='none';
+ onlineStatus.textContent='Tournament match: '+(color==='red'?'You are Red. Connecting to your opponent…':'You are Black. Waiting for Red…');
+ // Orient the board immediately so the assigned player's own pieces are at the bottom.
+ render();
+ if(color==='red'){
+  // Red creates the direct player-to-player game connection.
+  const conn=tourPeer.connect(m.b,{reliable:true});
+  conn.on('open',()=>{tourAttachGameConnection(conn,m);newGame();sendOnline({type:'start',state:getOnlineState()});});
+  conn.on('data',handleOnlineData);
+  conn.on('close',()=>{onlineConnected=false;gameOver=true;stopClock();render();onlineStatus.textContent='Tournament opponent disconnected.';});
+  conn.on('error',()=>{onlineStatus.textContent='Could not connect to your tournament opponent. Ask the host to relaunch the match.';});
+ }else{
+  statusElement.textContent='Waiting for Red to connect…';
+ }
+}
+function tourAttachGameConnection(conn,m){
+ if(!tourActiveMatch||!m||!((tourSelfId===m.a&&conn.peer===m.b)||(tourSelfId===m.b&&conn.peer===m.a)))return;
+ if(connection&&connection!==conn&&connection.open&&onlineConnected)return;
+ connection=conn;onlineColor=tourSelfId===m.a?'red':'black';onlineConnected=true;onlineSearching=false;
+ // Re-render after color assignment: Red sees Red at the bottom; Black sees Black at the bottom.
+ render();
+ conn.on('data',handleOnlineData);
+ conn.on('close',()=>{onlineConnected=false;gameOver=true;stopClock();render();onlineStatus.textContent='Tournament opponent disconnected.';});
+ onlineStatus.textContent='Tournament match connected. You are '+(onlineColor==='red'?'Red':'Black')+'.';
+ if(onlineColor==='black')conn.send({type:'tour-game-ready'});
+}
+function publishTournamentRules(){if(!tourHost||tourStarted)return;tourRules=tourDefaultRules();tourBroadcast({type:'snapshot'});tourSay('Tournament rules saved and shared with all players.');}
+function startTournamentBracket(){if(!tourHost||tourStarted)return;if(tourPlayers.length<2){tourSay('You need at least two players to start.');return;}tourRules=tourDefaultRules();tourStarted=true;let pool=[...tourPlayers];shuffle(pool);tourBracket=[];for(let i=0;i<pool.length;i+=2){if(i+1<pool.length)tourBracket.push({a:pool[i].id,b:pool[i+1].id,aName:pool[i].name,bName:pool[i+1].name,winner:null,winnerName:null,status:'Awaiting host-recorded result'});else{pool[i].bye=true;}}
+ // Byes automatically advance; this is a single-elimination bracket tracker.
+ tourPlayers=pool.map(p=>({...p,alive:true}));tourBroadcast({type:'snapshot'});tourRefresh();tourSay('Bracket started. Play each pairing, then the host records the winner.');}
+function tourRecordWinner(index,winnerId){if(!tourHost)return;let m=tourBracket[index];if(!m||m.winner)return;if(winnerId!==m.a&&winnerId!==m.b)return;m.winner=winnerId;m.winnerName=winnerId===m.a?m.aName:m.bName;let loser=winnerId===m.a?m.b:m.a;let lp=tourPlayers.find(p=>p.id===loser);if(lp)lp.alive=false;m.status='Completed';tourRefresh();tourBroadcast({type:'snapshot'});if(tourBracket.every(x=>x.winner)){let winners=tourBracket.map(x=>x.winner);let advancing=tourPlayers.filter(p=>winners.includes(p.id)||p.bye);if(advancing.length===1){let champ=advancing[0];tourSay('Tournament champion: '+champ.name+'!');tourBracket=[];tourPlayers=advancing;tourRefresh();tourBroadcast({type:'snapshot'});}else{tourBracket=[];advancing.forEach(p=>p.bye=false);shuffle(advancing);for(let i=0;i<advancing.length;i+=2){if(i+1<advancing.length)tourBracket.push({a:advancing[i].id,b:advancing[i+1].id,aName:advancing[i].name,bName:advancing[i+1].name,winner:null,winnerName:null,status:'Next round'});else advancing[i].bye=true;}tourPlayers=advancing;tourRefresh();tourBroadcast({type:'snapshot'});tourSay('Next round ready. Players who lost are eliminated.');}}}
+function copyTournamentCode(){if(!tourCode)return;let value=tourCode;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(value).then(()=>tourSay('Tournament code copied.')).catch(()=>tourSay('Your tournament code is '+value));else tourSay('Tournament code: '+value);}
+function closeTournament(){if(!tourHost)return;tourBroadcast({type:'closed',reason:'The host closed this tournament.'});leaveTournament(true);}
+function leaveTournament(show=true){try{for(const c of tourConnections.values())c.close()}catch(e){}tourConnections.clear();try{if(tourPeer)tourPeer.destroy()}catch(e){}tourPeer=null;tourHost=false;tourStarted=false;tourPlayers=[];tourBracket=[];tourCode='';tourHostId='';tourActiveMatch=null;document.getElementById('tourJoinPanel').style.display='block';document.getElementById('tourLobbyPanel').style.display='none';if(show)tourSay('You left the tournament.');}
+
+
+const checkersLessons=[
+ {title:'Lesson 1: The board and starting setup',text:'Checkers is played on an 8×8 board. Only the dark squares are used. Each player begins with 12 pieces on the three rows closest to them. Red and Black sit on opposite sides, and Red moves first in this game.',question:'Which squares do checkers pieces use?',choices:['Only the light squares','Only the dark squares','Every square'],answer:1,why:'Correct! Pieces move and capture diagonally on dark squares.'},
+ {title:'Lesson 2: Moving a regular piece',text:'A regular piece moves one dark square diagonally forward into an empty square. It cannot move straight or sideways. A regular piece normally cannot move backward until it becomes a king.',question:'How does a regular piece move?',choices:['One diagonal square forward','One square straight forward','Any direction one square'],answer:0,why:'That is right. Regular pieces move one diagonal step forward.'},
+ {title:'Lesson 3: Capturing',text:'Capture an opposing piece by jumping diagonally over it into the empty square immediately beyond it. The jumped piece is removed. In this game, captures are optional unless the tournament host enables mandatory captures.',question:'What must be beyond the piece you jump?',choices:['Another opponent piece','An empty landing square','The edge of the board'],answer:1,why:'Exactly. A capture needs an empty landing square beyond the opponent.'},
+ {title:'Lesson 4: Multiple jumps',text:'After a capture, check whether the same piece can capture again. If another jump is available, continue the sequence. A single turn can remove more than one opposing piece.',question:'If another capture is available with the same piece after a jump, what can happen?',choices:['The turn always ends','The piece can continue jumping','The piece becomes a king immediately'],answer:1,why:'Correct! Continue the capture sequence while another jump is available.'},
+ {title:'Lesson 5: Becoming a king',text:'When a regular piece reaches the farthest row on the opponent’s side, it becomes a king. Kings are marked with a crown and can move and capture diagonally forward or backward. The No Kings variant changes this rule.',question:'What special ability does a king have?',choices:['It moves diagonally forward and backward','It moves horizontally','It can jump over any number of pieces'],answer:0,why:'Yes! Kings can move and capture in both diagonal directions.'},
+ {title:'Lesson 6: Smart strategy',text:'Try to keep your pieces connected so they protect one another. Avoid moving a piece where your opponent can capture it for free. Look for safe captures, control the middle of the board, and think about your opponent’s reply before moving.',question:'What is a good habit before making a move?',choices:['Move as quickly as possible','Check what your opponent can do next','Ignore pieces that could be captured'],answer:1,why:'Great thinking. Always look at your opponent’s strongest reply before committing.'}
+];
+let lessonIndex=0,lessonChoice=-1,lessonPassed=new Set();
+function openLessons(){document.body.classList.remove('puzzles-mode','tournament-mode');document.body.classList.add('lessons-mode');document.getElementById('lessonsPage').style.display='block';renderLesson();}
+function closeLessons(){document.body.classList.remove('lessons-mode');document.getElementById('lessonsPage').style.display='none';}
+function renderLesson(){const l=checkersLessons[lessonIndex];lessonChoice=-1;document.getElementById('lessonTitle').textContent=l.title;document.getElementById('lessonText').textContent=l.text;document.getElementById('lessonQuestion').textContent=l.question;document.getElementById('lessonChoices').innerHTML=l.choices.map((c,i)=>`<label style="display:block;margin:8px 0"><input type="radio" name="lessonAnswer" value="${i}" onchange="lessonChoice=${i}"> ${c}</label>`).join('');document.getElementById('lessonFeedback').textContent='';document.getElementById('lessonProgress').textContent=`Lesson ${lessonIndex+1} of ${checkersLessons.length} · ${lessonPassed.size} completed`;document.getElementById('lessonComplete').textContent=lessonPassed.size===checkersLessons.length?'All lessons completed. Nice work!':'Complete each quick question to finish the course.';}
+function checkLessonAnswer(){if(lessonChoice<0){document.getElementById('lessonFeedback').textContent='Choose an answer first.';return;}const l=checkersLessons[lessonIndex];if(lessonChoice===l.answer){lessonPassed.add(lessonIndex);document.getElementById('lessonFeedback').textContent=l.why;document.getElementById('lessonFeedback').style.color='#86efac';}else{document.getElementById('lessonFeedback').textContent='Not quite. Try again: '+l.why;document.getElementById('lessonFeedback').style.color='#fca5a5';}document.getElementById('lessonProgress').textContent=`Lesson ${lessonIndex+1} of ${checkersLessons.length} · ${lessonPassed.size} completed`;document.getElementById('lessonComplete').textContent=lessonPassed.size===checkersLessons.length?'All lessons completed. Nice work!':'Complete each quick question to finish the course.';}
+function nextLesson(){lessonIndex=(lessonIndex+1)%checkersLessons.length;renderLesson();}
+function previousLesson(){lessonIndex=(lessonIndex-1+checkersLessons.length)%checkersLessons.length;renderLesson();}
+
+</script>
+</body>
+</html>
